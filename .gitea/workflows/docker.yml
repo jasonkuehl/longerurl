@@ -43,27 +43,14 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.REGISTRY_TOKEN }}
 
-      # Public copy on GHCR (the lab itself always pulls from git.yolo.fail). Needs the user-level
-      # Actions secret GHCR_TOKEN (GitHub classic token, write:packages); skipped if it isn't set.
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        env:
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
-        run: |
-          if [ -z "$GHCR_TOKEN" ]; then
-            echo "GHCR_TOKEN secret not set: publishing to git.yolo.fail only"; exit 0
-          fi
-          echo "$GHCR_TOKEN" | docker login ghcr.io -u jasonkuehl --password-stdin
-          echo "GHCR_IMAGE=ghcr.io/jasonkuehl/longerurl" >> "$GITHUB_ENV"
-
       - name: Extract metadata (tags, labels)
         id: meta
         uses: https://git.yolo.fail/actions/docker-metadata-action@v6
         with:
           images: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-            ${{ env.GHCR_IMAGE }}
-          # Point at the public repo: GHCR links the package to it, and update tools find release notes there
+          # Point at the public repo: github-sync copies the image to GHCR, which links the package to it,
+          # and update tools find release notes there
           labels: |
             org.opencontainers.image.source=https://github.com/jasonkuehl/longerurl
             org.opencontainers.image.url=https://github.com/jasonkuehl/longerurl
@@ -118,7 +105,3 @@ jobs:
             400) echo "$name is already linked" ;;
             *)   echo "::error::Linking $name to $repo failed (HTTP $code)"; exit 1 ;;
           esac
-
-      - name: Log out of GHCR
-        if: always()
-        run: docker logout ghcr.io >/dev/null 2>&1 || true
